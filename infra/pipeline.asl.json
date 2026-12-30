@@ -1,0 +1,39 @@
+{
+  "Comment": "Train, evaluate, check the quality gate, then register or reject",
+  "StartAt": "TrainModel",
+  "States": {
+    "TrainModel": {
+      "Type": "Task",
+      "Resource": "${FunctionArn}",
+      "Parameters": {"step": "train", "run.$": "$$.Execution.Name", "label_noise.$": "$.label_noise"},
+      "Retry": [{"ErrorEquals": ["Lambda.ServiceException", "Lambda.TooManyRequestsException"], "IntervalSeconds": 5, "MaxAttempts": 3, "BackoffRate": 2}],
+      "ResultPath": "$.train",
+      "Next": "EvaluateModel"
+    },
+    "EvaluateModel": {
+      "Type": "Task",
+      "Resource": "${FunctionArn}",
+      "Parameters": {"step": "evaluate", "run.$": "$$.Execution.Name"},
+      "Retry": [{"ErrorEquals": ["Lambda.ServiceException", "Lambda.TooManyRequestsException"], "IntervalSeconds": 5, "MaxAttempts": 3, "BackoffRate": 2}],
+      "ResultPath": "$.evaluation",
+      "Next": "QualityGate"
+    },
+    "QualityGate": {
+      "Type": "Choice",
+      "Choices": [{"Variable": "$.evaluation.gate_passed", "BooleanEquals": true, "Next": "RegisterModel"}],
+      "Default": "RejectModel"
+    },
+    "RegisterModel": {
+      "Type": "Task",
+      "Resource": "${FunctionArn}",
+      "Parameters": {"step": "register", "run.$": "$$.Execution.Name", "metrics.$": "$.evaluation.metrics"},
+      "ResultPath": "$.registration",
+      "End": true
+    },
+    "RejectModel": {
+      "Type": "Fail",
+      "Error": "QualityGateFailed",
+      "CausePath": "$.evaluation.reason"
+    }
+  }
+}

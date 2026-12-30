@@ -1,0 +1,24 @@
+# Runs on every change. Needs no cloud access.
+name: 1 - Tests and gate failure test
+on:
+  push: {branches: [main]}
+  pull_request:
+permissions: {contents: read}
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: {python-version: "3.11", cache: pip}
+      - run: pip install -r requirements.txt
+      - name: Check for committed AWS keys
+        run: "! grep -rnE 'AKIA[0-9A-Z]{16}|aws_secret_access_key *= *[A-Za-z0-9/+]{40}' . --exclude-dir=.git"
+      - name: Unit tests
+        run: python -m pytest
+      - name: Good model passes, bad model is rejected
+        run: python scripts/local_gate_test.py
+      - name: Check cloud templates
+        run: cfn-lint --ignore-checks W3002 -- infra/*.yaml app/template.yaml
+      - uses: actions/upload-artifact@v7
+        with: {name: gate-test-report, path: gate_test_report.json}

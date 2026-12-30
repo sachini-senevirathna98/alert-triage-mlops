@@ -1,0 +1,101 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1540 790" width="1540" height="790" font-family="Helvetica, Arial, sans-serif">
+<defs><marker id="g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#475569"/></marker><marker id="r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#b91c1c"/></marker><marker id="o" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#b45309"/></marker></defs>
+<rect width="1540" height="790" fill="white"/>
+<rect x="10" y="10" width="1520" height="220" rx="14" fill="#eff6ff" stroke="#93c5fd"/><text x="26" y="38" font-size="18" font-weight="bold" fill="#1e293b">1. Train and register: GitHub workflow 2, AWS Step Functions and Lambda</text>
+<rect x="24.0" y="139.0" width="172" height="62" rx="10" fill="white" stroke="#475569" stroke-width="1.6"/>
+<text x="110" y="165.0" text-anchor="middle" font-size="15" fill="#0f172a">Synthetic data</text>
+<text x="110" y="185.0" text-anchor="middle" font-size="15" fill="#0f172a">in S3</text>
+<rect x="244.0" y="139.0" width="172" height="62" rx="10" fill="white" stroke="#475569" stroke-width="1.6"/>
+<text x="330" y="165.0" text-anchor="middle" font-size="15" fill="#0f172a">Check data and</text>
+<text x="330" y="185.0" text-anchor="middle" font-size="15" fill="#0f172a">split by time</text>
+<rect x="464.0" y="139.0" width="172" height="62" rx="10" fill="white" stroke="#475569" stroke-width="1.6"/>
+<text x="550" y="165.0" text-anchor="middle" font-size="15" fill="#0f172a">Train</text>
+<text x="550" y="185.0" text-anchor="middle" font-size="15" fill="#0f172a">Random Forest</text>
+<rect x="684.0" y="139.0" width="172" height="62" rx="10" fill="white" stroke="#475569" stroke-width="1.6"/>
+<text x="770" y="165.0" text-anchor="middle" font-size="15" fill="#0f172a">Evaluate on</text>
+<text x="770" y="185.0" text-anchor="middle" font-size="15" fill="#0f172a">unseen test data</text>
+<path d="M196.0 170 L244.0 170" fill="none" stroke="#475569" stroke-width="1.8" marker-end="url(#g)"/>
+<path d="M416.0 170 L464.0 170" fill="none" stroke="#475569" stroke-width="1.8" marker-end="url(#g)"/>
+<path d="M636.0 170 L684.0 170" fill="none" stroke="#475569" stroke-width="1.8" marker-end="url(#g)"/>
+<path d="M856.0 170 L922 170" fill="none" stroke="#475569" stroke-width="1.8" marker-end="url(#g)"/>
+<path d="M990 126L1058 170L990 214L922 170Z" fill="white" stroke="#475569" stroke-width="1.6"/>
+<text x="990" y="167" text-anchor="middle" font-size="15">Quality</text><text x="990" y="186" text-anchor="middle" font-size="15">gate</text>
+<rect x="1124.0" y="139.0" width="172" height="62" rx="10" fill="white" stroke="#475569" stroke-width="1.6"/>
+<text x="1210" y="165.0" text-anchor="middle" font-size="15" fill="#0f172a">SageMaker Registry</text>
+<text x="1210" y="185.0" text-anchor="middle" font-size="15" fill="#0f172a">pending approval</text>
+<path d="M1058 170 L1124.0 170" fill="none" stroke="#475569" stroke-width="1.8" marker-end="url(#g)"/>
+<text x="1082" y="162" text-anchor="middle" font-size="14" fill="#475569">pass</text>
+<rect x="1124.0" y="49.0" width="172" height="62" rx="10" fill="white" stroke="#b91c1c" stroke-width="1.6"/>
+<text x="1210" y="75.0" text-anchor="middle" font-size="15" fill="#b91c1c">Rejected</text>
+<text x="1210" y="95.0" text-anchor="middle" font-size="15" fill="#b91c1c">not registered</text>
+<path d="M990 126 L990 80 L1124.0 80" fill="none" stroke="#b91c1c" stroke-width="1.8" marker-end="url(#r)"/>
+<text x="1040" y="72" text-anchor="middle" font-size="14" fill="#b91c1c">fail</text>
+<rect x="10" y="250" width="1520" height="175" rx="14" fill="#f0fdf4" stroke="#86efac"/><text x="26" y="278" font-size="18" font-weight="bold" fill="#1e293b">2. Approve and deploy: GitHub workflow 3, a separate role</text>
+<rect x="1124.0" y="304.0" width="172" height="62" rx="10" fill="white" stroke="#475569" stroke-width="1.6"/>
+<text x="1210" y="330.0" text-anchor="middle" font-size="15" fill="#0f172a">A person approves</text>
+<text x="1210" y="350.0" text-anchor="middle" font-size="15" fill="#0f172a">the version</text>
+<rect x="904.0" y="304.0" width="172" height="62" rx="10" fill="white" stroke="#475569" stroke-width="1.6"/>
+<text x="990" y="330.0" text-anchor="middle" font-size="15" fill="#0f172a">Deploy approved</text>
+<text x="990" y="350.0" text-anchor="middle" font-size="15" fill="#0f172a">version only</text>
+<rect x="684.0" y="304.0" width="172" height="62" rx="10" fill="white" stroke="#475569" stroke-width="1.6"/>
+<text x="770" y="330.0" text-anchor="middle" font-size="15" fill="#0f172a">SageMaker</text>
+<text x="770" y="350.0" text-anchor="middle" font-size="15" fill="#0f172a">serverless endpoint</text>
+<rect x="464.0" y="304.0" width="172" height="62" rx="10" fill="white" stroke="#475569" stroke-width="1.6"/>
+<text x="550" y="330.0" text-anchor="middle" font-size="15" fill="#0f172a">Check version</text>
+<text x="550" y="350.0" text-anchor="middle" font-size="15" fill="#0f172a">and smoke test</text>
+<path d="M1210 201 L1210 304" fill="none" stroke="#475569" stroke-width="1.8" marker-end="url(#g)"/>
+<path d="M1124.0 335 L1076.0 335" fill="none" stroke="#475569" stroke-width="1.8" marker-end="url(#g)"/>
+<path d="M904.0 335 L856.0 335" fill="none" stroke="#475569" stroke-width="1.8" marker-end="url(#g)"/>
+<path d="M684.0 335 L636.0 335" fill="none" stroke="#475569" stroke-width="1.8" marker-end="url(#g)"/>
+<path d="M550 304 L550 290 L990 290 L990 304" fill="none" stroke="#475569" stroke-width="1.8" marker-end="url(#g)" stroke-dasharray="6 5"/>
+<text x="890" y="283" text-anchor="middle" font-size="14" fill="#475569">failed: previous version goes back</text>
+<rect x="10" y="445" width="1520" height="335" rx="14" fill="#fffbeb" stroke="#fcd34d"/><text x="26" y="473" font-size="18" font-weight="bold" fill="#1e293b">3. Triage an alert: API Gateway and Lambda</text>
+<rect x="24.0" y="534.0" width="172" height="62" rx="10" fill="white" stroke="#475569" stroke-width="1.6"/>
+<text x="110" y="560.0" text-anchor="middle" font-size="15" fill="#0f172a">Monitoring tool</text>
+<text x="110" y="580.0" text-anchor="middle" font-size="15" fill="#0f172a">or engineer</text>
+<rect x="244.0" y="534.0" width="172" height="62" rx="10" fill="white" stroke="#475569" stroke-width="1.6"/>
+<text x="330" y="560.0" text-anchor="middle" font-size="15" fill="#0f172a">API Gateway</text>
+<text x="330" y="580.0" text-anchor="middle" font-size="15" fill="#0f172a">unsigned = 403</text>
+<rect x="464.0" y="534.0" width="172" height="62" rx="10" fill="white" stroke="#475569" stroke-width="1.6"/>
+<text x="550" y="560.0" text-anchor="middle" font-size="15" fill="#0f172a">Check the input</text>
+<text x="550" y="580.0" text-anchor="middle" font-size="15" fill="#0f172a">bad input = 400</text>
+<rect x="684.0" y="534.0" width="172" height="62" rx="10" fill="white" stroke="#475569" stroke-width="1.6"/>
+<text x="770" y="560.0" text-anchor="middle" font-size="15" fill="#0f172a">ML model:</text>
+<text x="770" y="580.0" text-anchor="middle" font-size="15" fill="#0f172a">actionable?</text>
+<rect x="904.0" y="534.0" width="172" height="62" rx="10" fill="white" stroke="#475569" stroke-width="1.6"/>
+<text x="990" y="560.0" text-anchor="middle" font-size="15" fill="#0f172a">Remove</text>
+<text x="990" y="580.0" text-anchor="middle" font-size="15" fill="#0f172a">personal data</text>
+<rect x="1124.0" y="534.0" width="172" height="62" rx="10" fill="white" stroke="#475569" stroke-width="1.6"/>
+<text x="1210" y="560.0" text-anchor="middle" font-size="15" fill="#0f172a">Bedrock Nova 2 Lite</text>
+<text x="1210" y="580.0" text-anchor="middle" font-size="15" fill="#0f172a">with guardrail</text>
+<rect x="1344.0" y="534.0" width="172" height="62" rx="10" fill="white" stroke="#475569" stroke-width="1.6"/>
+<text x="1430" y="560.0" text-anchor="middle" font-size="15" fill="#0f172a">Validate</text>
+<text x="1430" y="580.0" text-anchor="middle" font-size="15" fill="#0f172a">the answer</text>
+<path d="M196.0 565 L244.0 565" fill="none" stroke="#475569" stroke-width="1.8" marker-end="url(#g)"/>
+<path d="M416.0 565 L464.0 565" fill="none" stroke="#475569" stroke-width="1.8" marker-end="url(#g)"/>
+<path d="M636.0 565 L684.0 565" fill="none" stroke="#475569" stroke-width="1.8" marker-end="url(#g)"/>
+<path d="M856.0 565 L904.0 565" fill="none" stroke="#475569" stroke-width="1.8" marker-end="url(#g)"/>
+<path d="M1076.0 565 L1124.0 565" fill="none" stroke="#475569" stroke-width="1.8" marker-end="url(#g)"/>
+<path d="M1296.0 565 L1344.0 565" fill="none" stroke="#475569" stroke-width="1.8" marker-end="url(#g)"/>
+<path d="M770 366 L770 534" fill="none" stroke="#475569" stroke-width="1.8" marker-end="url(#g)" marker-start="url(#g)"/>
+<text x="782" y="470" text-anchor="start" font-size="14" fill="#475569">signed call</text>
+<text x="880" y="507" text-anchor="middle" font-size="14" fill="#475569">yes, or</text>
+<text x="880" y="525" text-anchor="middle" font-size="14" fill="#475569">model down</text>
+<rect x="684.0" y="679.0" width="172" height="62" rx="10" fill="white" stroke="#475569" stroke-width="1.6"/>
+<text x="770" y="715.0" text-anchor="middle" font-size="15" fill="#0f172a">Log only</text>
+<path d="M770 596 L770 679" fill="none" stroke="#475569" stroke-width="1.8" marker-end="url(#g)"/>
+<text x="782" y="645" text-anchor="start" font-size="14" fill="#475569">no</text>
+<rect x="1124.0" y="679.0" width="172" height="62" rx="10" fill="white" stroke="#b45309" stroke-width="1.6"/>
+<text x="1210" y="705.0" text-anchor="middle" font-size="15" fill="#b45309">Template summary</text>
+<text x="1210" y="725.0" text-anchor="middle" font-size="15" fill="#b45309">(safe fallback)</text>
+<rect x="1344.0" y="679.0" width="172" height="62" rx="10" fill="white" stroke="#475569" stroke-width="1.6"/>
+<text x="1430" y="705.0" text-anchor="middle" font-size="15" fill="#0f172a">Page on-call</text>
+<text x="1430" y="725.0" text-anchor="middle" font-size="15" fill="#0f172a">with summary</text>
+<path d="M1180 596 L1180 679" fill="none" stroke="#b45309" stroke-width="1.8" marker-end="url(#o)"/>
+<text x="1170" y="645" text-anchor="end" font-size="14" fill="#b45309">error, timeout or block</text>
+<path d="M1380 596 L1260 679" fill="none" stroke="#b45309" stroke-width="1.8" marker-end="url(#o)"/>
+<text x="1255" y="622" text-anchor="middle" font-size="14" fill="#b45309">rejected</text>
+<path d="M1430 596 L1430 679" fill="none" stroke="#475569" stroke-width="1.8" marker-end="url(#g)"/>
+<text x="1440" y="645" text-anchor="start" font-size="14" fill="#475569">valid</text>
+<path d="M1296.0 710 L1344.0 710" fill="none" stroke="#475569" stroke-width="1.8" marker-end="url(#g)"/>
+</svg>

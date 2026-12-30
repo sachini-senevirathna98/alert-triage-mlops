@@ -1,0 +1,9 @@
+# For local tests. Use Python 3.11 or 3.12.
+scikit-learn==1.4.2
+pandas==2.2.3
+numpy==1.26.4
+scipy==1.13.1
+joblib==1.4.2
+boto3[crt]>=1.41
+pytest==8.3.4
+cfn-lint>=1.20

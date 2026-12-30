@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+.pytest_cache/
+*.pyc
+.env
+*.pem
+model.joblib
+gate_test_report.json
+deployment_record.json
+pipeline.json
+packaged.yaml

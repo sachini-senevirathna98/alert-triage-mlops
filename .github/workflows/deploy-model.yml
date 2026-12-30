@@ -1,0 +1,33 @@
+# Separate from training. Deploys only a version that a person has approved.
+# To roll back, run it again with the number of an older approved version.
+name: 3 - Deploy approved model
+on:
+  workflow_dispatch:
+    inputs:
+      model_version:
+        description: "Leave empty for the newest approved version. Enter a number to roll back."
+        type: string
+        default: ""
+permissions: {contents: read, id-token: write}
+concurrency: deploy
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: production
+    env:
+      MODEL_VERSION: ${{ inputs.model_version }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: {python-version: "3.11"}
+      - run: pip install boto3
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: arn:aws:iam::${{ vars.AWS_ACCOUNT_ID }}:role/alert-triage-github-deploy
+          aws-region: us-east-1
+      - name: Deploy and verify
+        run: python scripts/deploy_model.py ${MODEL_VERSION:+--version "$MODEL_VERSION"}
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: {name: deployment-record, path: deployment_record.json}

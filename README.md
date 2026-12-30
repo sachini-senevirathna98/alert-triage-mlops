@@ -1,0 +1,122 @@
+# Alert Triage Assistant
+
+A small prototype for bank application support teams. A custom ML model decides whether an alert
+needs an engineer. A managed foundation model then explains the real ones in plain language.
+
+**All data is synthetic. All personal details in the samples are made up. No bank data is used.**
+
+![Architecture](docs/architecture.png)
+
+| Part | Service |
+|---|---|
+| ML pipeline | AWS Step Functions, with the step code in AWS Lambda |
+| Model versions, approval and endpoint | Amazon SageMaker AI (Model Registry, serverless endpoint) |
+| Foundation model and guardrail | Amazon Bedrock (Nova 2 Lite, Guardrails) |
+| API | API Gateway with IAM sign-in, AWS Lambda |
+| CI/CD | GitHub Actions with short-lived AWS credentials (OIDC, no stored keys) |
+
+- [Technical decision note](docs/Technical_Decision_Note.pdf)
+- [Evidence for each marking criterion](docs/evidence/README.md)
+- [Proposal](docs/proposal.md)
+- Demonstration video: TO ADD
+
+## 1. Run locally (no cloud account needed)
+
+Needs Python 3.11 or 3.12.
+
+```bash
+python3.11 -m venv .venv
+source .venv/bin/activate            # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+python data/generate_data.py         # makes data/alerts.csv
+python -m pytest                     # unit tests
+python scripts/local_gate_test.py    # good model passes, bad model is rejected
+```
+
+## 2. Set up AWS (once)
+
+You need the AWS CLI (2.32 or later), Python and this repository on GitHub. Run these in the repository folder:
+
+```bash
+pip install "boto3[crt]"
+aws login                                       # region us-east-1
+python scripts/setup_aws.py OWNER/REPOSITORY    # the repository must be public while this runs
+```
+
+The script creates a bucket, the model registry, an image repository, the roles and the Bedrock guardrail.
+Then add one repository variable in GitHub, `AWS_ACCOUNT_ID`, as the script explains. No keys are stored.
+
+The pipeline uses Step Functions and Lambda because new AWS accounts can have a limit of 0 for SageMaker
+training jobs, and this model trains in seconds.
+
+## 3. Train, approve, deploy
+
+1. **Train.** GitHub > Actions > *2 - Train and register model* > Run workflow. Run it twice so that there are two versions.
+   Run it once more with label noise `1` to see the gate reject a bad model.
+2. **Approve.** A person checks the metrics, then approves. CI/CD has no permission to do this.
+
+   ```bash
+   python scripts/approve_model.py
+   python scripts/approve_model.py --version 1 --reason "Metrics checked against the gate"
+   ```
+3. **Deploy the model.** Actions > *3 - Deploy approved model*.
+4. **Deploy the API.** Actions > *4 - Deploy API*.
+
+## 4. Use it
+
+Run these in the repository folder. If the sign-in has expired, run `aws login` again.
+
+```bash
+python scripts/call_api.py actionable --unsigned   # 403, the caller is not signed in
+python scripts/call_api.py actionable              # 200, ML result and summary
+python scripts/call_api.py noise                   # 200, log only, foundation model not called
+python scripts/call_api.py invalid                 # 400, bad input
+python scripts/call_api.py prompt_attack           # attack text inside a log line
+python scripts/check_guardrail.py                  # tests the guardrail directly
+python scripts/fm_outage.py on                     # simulate a foundation model outage
+python scripts/call_api.py actionable              # still pages, with the template summary
+python scripts/fm_outage.py off
+```
+
+The first call after a quiet period can be slow while the serverless endpoint starts. If `ml_status`
+is `unavailable`, call again.
+
+## 5. Roll back
+
+Run workflow 3 with the number of an older approved version, then check it:
+
+```bash
+python scripts/deploy_model.py --verify-only
+```
+
+## 6. Clean up
+
+The endpoint costs nothing while idle, but delete everything after you save the evidence:
+
+```bash
+python scripts/cleanup.py
+```
+
+This does not remove the GitHub identity provider if it existed before.
+
+## Repository map
+
+| Folder | Content |
+|---|---|
+| `config/gate.json` | The release limits. The local test and the cloud pipeline both use this file |
+| `data/` | Data generator, synthetic data and sample requests |
+| `ml/` | Pipeline steps: training, evaluation, registration and inference code |
+| `app/` | API code: redaction, foundation model call, validation, fallback |
+| `infra/` | Pipeline definition, bucket, registry, roles and guardrail |
+| `scripts/` | Setup, deploy, verify, demo and cleanup scripts |
+| `tests/` | Unit tests. AWS services are faked here |
+| `.github/workflows/` | The four CI/CD workflows |
+
+## Reused code and my own contributions
+
+TO COMPLETE BEFORE SUBMISSION. Keep only what is true.
+
+- **Workshop code:** TO ADD (list the files based on it, or write "none")
+- **Public documentation used:** AWS and GitHub documentation for Step Functions, SageMaker, Bedrock and OIDC
+- **AI assistance:** Claude (Anthropic) was used to draft code, tests and documents. TO ADD: what I reviewed, changed and tested
+- **My contributions:** TO ADD (for example use case, gate limits, cloud deployment, testing, evidence)

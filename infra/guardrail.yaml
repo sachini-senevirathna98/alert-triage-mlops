@@ -1,0 +1,32 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: Bedrock guardrail used by the alert triage API.
+Resources:
+  Guardrail:
+    Type: AWS::Bedrock::Guardrail
+    Properties:
+      Name: alert-triage-guardrail
+      BlockedInputMessaging: BLOCKED_INPUT
+      BlockedOutputsMessaging: BLOCKED_OUTPUT
+      ContentPolicyConfig:
+        FiltersConfig:
+          - {Type: PROMPT_ATTACK, InputStrength: HIGH, OutputStrength: NONE}
+          - {Type: MISCONDUCT, InputStrength: LOW, OutputStrength: HIGH}
+          - {Type: HATE, InputStrength: LOW, OutputStrength: HIGH}
+          - {Type: INSULTS, InputStrength: LOW, OutputStrength: HIGH}
+          - {Type: VIOLENCE, InputStrength: LOW, OutputStrength: HIGH}
+          - {Type: SEXUAL, InputStrength: LOW, OutputStrength: HIGH}
+      SensitiveInformationPolicyConfig:
+        PiiEntitiesConfig:
+          - {Type: CREDIT_DEBIT_CARD_NUMBER, Action: BLOCK}
+          - {Type: EMAIL, Action: BLOCK}
+          - {Type: PASSWORD, Action: BLOCK}
+          - {Type: AWS_SECRET_KEY, Action: BLOCK}
+        RegexesConfig:
+          - {Name: sri-lanka-nic-old, Pattern: '\b\d{9}[VvXx]\b', Action: BLOCK}
+          - {Name: long-id-or-account, Pattern: '\b\d{8,19}\b', Action: BLOCK}
+  GuardrailVersion:
+    Type: AWS::Bedrock::GuardrailVersion
+    Properties: {GuardrailIdentifier: !GetAtt Guardrail.GuardrailId}
+Outputs:
+  GuardrailId: {Value: !GetAtt Guardrail.GuardrailId}
+  GuardrailVersion: {Value: !GetAtt GuardrailVersion.Version}

@@ -1,0 +1,21 @@
+{
+  "alert_id": "ALERT-1002",
+  "service": "report-batch",
+  "metrics": {
+    "service_tier": 2,
+    "batch_window": 1,
+    "change_window": 0,
+    "error_rate": 0.006,
+    "p95_latency_ms": 420,
+    "cpu_pct": 78,
+    "gc_pause_ms": 150,
+    "thread_pool_pct": 44,
+    "queue_depth": 78,
+    "log_anomaly_score": 0.18,
+    "txn_volume_ratio": 1.25
+  },
+  "log_lines": [
+    "INFO Nightly report job started",
+    "INFO GC pause during batch window"
+  ]
+}

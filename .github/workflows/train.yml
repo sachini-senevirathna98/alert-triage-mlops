@@ -1,0 +1,44 @@
+# Builds the pipeline, then trains, evaluates and registers a model. It does NOT deploy a model.
+name: 2 - Train and register model
+on:
+  workflow_dispatch:
+    inputs:
+      label_noise:
+        description: "0 = normal. 1 = make a bad model to show the gate rejecting it"
+        type: choice
+        options: ["0", "1"]
+        default: "0"
+permissions: {contents: read, id-token: write}
+concurrency: train
+env:
+  AWS_REGION: us-east-1
+  REGISTRY: ${{ vars.AWS_ACCOUNT_ID }}.dkr.ecr.us-east-1.amazonaws.com
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: {python-version: "3.11"}
+      - run: pip install boto3
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: arn:aws:iam::${{ vars.AWS_ACCOUNT_ID }}:role/alert-triage-github-train
+          aws-region: us-east-1
+      - name: Build and push the pipeline image
+        run: |
+          IMAGE=$REGISTRY/alert-triage-ml:${GITHUB_SHA::12}
+          aws ecr get-login-password | docker login --username AWS --password-stdin $REGISTRY
+          docker build --platform linux/amd64 --provenance=false -f ml/Dockerfile -t $IMAGE .
+          docker push $IMAGE
+          echo "IMAGE=$IMAGE" >> $GITHUB_ENV
+      - name: Deploy the pipeline
+        run: |
+          aws cloudformation package --template-file infra/pipeline.yaml \
+            --s3-bucket sagemaker-alert-triage-${{ vars.AWS_ACCOUNT_ID }}-us-east-1 --s3-prefix pipeline \
+            --output-template-file packaged.yaml
+          aws cloudformation deploy --template-file packaged.yaml --stack-name alert-triage-pipeline \
+            --no-fail-on-empty-changeset --parameter-overrides ImageUri=$IMAGE GitCommit=${GITHUB_SHA::12}
+      - name: Run the pipeline
+        run: python scripts/run_pipeline.py --label-noise ${{ inputs.label_noise }}

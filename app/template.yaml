@@ -1,0 +1,40 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: Alert triage API. Only callers with signed AWS requests can use it.
+Parameters:
+  FoundationStack: {Type: String, Default: alert-triage-foundation}
+  EndpointName: {Type: String, Default: alert-triage}
+  FmModelId: {Type: String, Default: us.amazon.nova-2-lite-v1:0}
+  GuardrailId: {Type: String}
+  GuardrailVersion: {Type: String}
+Resources:
+  Api:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      Auth:
+        EnableIamAuthorizer: true
+        DefaultAuthorizer: AWS_IAM
+      DefaultRouteSettings: {ThrottlingBurstLimit: 5, ThrottlingRateLimit: 2}
+  Function:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: alert-triage-api
+      CodeUri: .
+      Handler: handler.handler
+      Runtime: python3.12
+      Timeout: 29
+      MemorySize: 512
+      Role: {"Fn::ImportValue": !Sub "${FoundationStack}-LambdaRoleArn"}
+      Environment:
+        Variables:
+          ENDPOINT_NAME: !Ref EndpointName
+          FM_MODEL_ID: !Ref FmModelId
+          GUARDRAIL_ID: !Ref GuardrailId
+          GUARDRAIL_VERSION: !Ref GuardrailVersion
+      Events:
+        Triage:
+          Type: HttpApi
+          Properties: {ApiId: !Ref Api, Path: /triage, Method: POST}
+Outputs:
+  ApiUrl:
+    Value: !Sub "https://${Api}.execute-api.${AWS::Region}.amazonaws.com/triage"

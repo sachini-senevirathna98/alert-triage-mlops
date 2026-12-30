@@ -1,0 +1,6 @@
+{
+  "min_recall": 0.85,
+  "min_precision": 0.60,
+  "min_pr_auc": 0.80,
+  "min_worst_tier_recall": 0.75
+}

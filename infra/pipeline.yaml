@@ -1,0 +1,27 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: The ML pipeline. Step Functions runs the steps and Lambda does the work.
+Parameters:
+  FoundationStack: {Type: String, Default: alert-triage-foundation}
+  ImageUri: {Type: String}
+  GitCommit: {Type: String}
+Resources:
+  StepFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: alert-triage-ml
+      PackageType: Image
+      Code: {ImageUri: !Ref ImageUri}
+      Role: {"Fn::ImportValue": !Sub "${FoundationStack}-PipelineStepRoleArn"}
+      MemorySize: 2048
+      Timeout: 300
+      Environment:
+        Variables:
+          ARTIFACT_BUCKET: !Sub "sagemaker-alert-triage-${AWS::AccountId}-${AWS::Region}"
+          GIT_COMMIT: !Ref GitCommit
+  Pipeline:
+    Type: AWS::StepFunctions::StateMachine
+    Properties:
+      StateMachineName: alert-triage-pipeline
+      RoleArn: {"Fn::ImportValue": !Sub "${FoundationStack}-StateMachineRoleArn"}
+      DefinitionS3Location: pipeline.asl.json
+      DefinitionSubstitutions: {FunctionArn: !GetAtt StepFunction.Arn}
