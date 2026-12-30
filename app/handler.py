@@ -31,7 +31,7 @@ _clients = {}
 
 def client(name):
     if name not in _clients:
-        seconds, attempts = {"sagemaker-runtime": (12, 1), "bedrock-runtime": (6, 2)}[name]
+        seconds, attempts = {"lambda": (12, 1), "bedrock-runtime": (6, 2)}[name]
         _clients[name] = boto3.client(name, config=Config(
             connect_timeout=1, read_timeout=seconds,
             retries={"total_max_attempts": attempts, "mode": "standard"}))
@@ -58,12 +58,13 @@ def check_input(body):
 
 
 def classify(metrics):
-    r = client("sagemaker-runtime").invoke_endpoint(
-        EndpointName=os.environ["ENDPOINT_NAME"], ContentType="application/json",
-        Body=json.dumps(metrics))
-    result = json.loads(r["Body"].read())
+    r = client("lambda").invoke(FunctionName=os.environ["ML_FUNCTION"], Qualifier="live",
+                                Payload=json.dumps(metrics).encode())
+    result = json.loads(r["Payload"].read())
+    if "FunctionError" in r:
+        raise RuntimeError("the ML model returned an error")
     return {"actionable": bool(result["actionable"]), "probability": float(result["probability"]),
-            "model_version": r.get("InvokedProductionVariant", "unknown")}
+            "model_version": result["model_version"]}
 
 
 def template_summary(service, metrics):
@@ -94,7 +95,7 @@ def handler(event, context):
     # 1. ML decision. If the model is down, treat the alert as real (fail safe).
     try:
         result.update(classify(metrics))
-    except (BotoCoreError, ClientError, KeyError, TypeError, ValueError) as err:
+    except (BotoCoreError, ClientError, KeyError, RuntimeError, TypeError, ValueError) as err:
         log.error("ml_failure type=%s", type(err).__name__)
         result.update(ml_status="unavailable", actionable=True, probability=None, model_version=None)
 

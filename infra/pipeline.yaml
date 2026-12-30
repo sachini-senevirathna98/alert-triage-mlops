@@ -16,8 +16,9 @@ Resources:
       Timeout: 300
       Environment:
         Variables:
-          ARTIFACT_BUCKET: !Sub "sagemaker-alert-triage-${AWS::AccountId}-${AWS::Region}"
+          ARTIFACT_BUCKET: !Sub "alert-triage-${AWS::AccountId}-${AWS::Region}"
           GIT_COMMIT: !Ref GitCommit
+          IMAGE_URI: !Ref ImageUri
   Pipeline:
     Type: AWS::StepFunctions::StateMachine
     Properties:

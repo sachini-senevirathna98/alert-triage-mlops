@@ -21,7 +21,7 @@ if __name__ == "__main__":
     account = boto3.client("sts").get_caller_identity()["Account"]
     region = boto3.session.Session().region_name
     boto3.client("s3").upload_file(f"{ROOT}/data/alerts.csv",
-                                   f"sagemaker-alert-triage-{account}-{region}", "data/alerts.csv")
+                                   f"alert-triage-{account}-{region}", "data/alerts.csv")
     sfn = boto3.client("stepfunctions")
     kind = "bad-model-test" if a.label_noise else "train"
     run = sfn.start_execution(

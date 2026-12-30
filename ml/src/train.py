@@ -1,9 +1,4 @@
 """Train the classifier and choose its decision threshold."""
-import os
-import tarfile
-import tempfile
-
-import joblib
 import numpy as np
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.metrics import precision_recall_curve
@@ -34,13 +29,3 @@ def train_model(train, validation, label_noise=0.0, seed=42):
     ok = recall[:-1] >= TARGET_RECALL
     threshold = float(thresholds[ok].max())
     return {"model": model, "threshold": threshold, "features": FEATURES}
-
-
-def save_model(bundle, archive):
-    """Write model.tar.gz. The inference code goes inside, so code and model share one version."""
-    here = os.path.dirname(os.path.abspath(__file__))
-    with tempfile.TemporaryDirectory() as folder:
-        joblib.dump(bundle, f"{folder}/model.joblib")
-        with tarfile.open(archive, "w:gz") as tar:
-            tar.add(f"{folder}/model.joblib", "model.joblib")
-            tar.add(f"{here}/inference.py", "code/inference.py")

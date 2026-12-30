@@ -43,20 +43,20 @@ arrow([(X[3] + h, Y), (X[4] - 68, Y)])
 gx = X[4]
 out.append(f'<path d="M{gx} {Y-44}L{gx+68} {Y}L{gx} {Y+44}L{gx-68} {Y}Z" fill="white" stroke="#475569" stroke-width="1.6"/>')
 out.append(f'<text x="{gx}" y="{Y-3}" text-anchor="middle" font-size="15">Quality</text><text x="{gx}" y="{Y+16}" text-anchor="middle" font-size="15">gate</text>')
-box(X[5], Y, "SageMaker Registry", "pending approval")
+box(X[5], Y, "Model registry", "DynamoDB, pending")
 arrow([(gx + 68, Y), (X[5] - h, Y)]); label(gx + 92, Y - 8, "pass")
 box(X[5], 80, "Rejected", "not registered", c="r")
 arrow([(gx, Y - 44), (gx, 80), (X[5] - h, 80)], "r"); label(gx + 50, 72, "fail", "r")
 
 band(250, 175, "2. Approve and deploy: GitHub workflow 3, a separate role", "#f0fdf4", "#86efac")
 Y = 335
-box(X[5], Y, "A person approves", "the version"); box(X[4], Y, "Deploy approved", "version only")
-box(X[3], Y, "SageMaker", "serverless endpoint"); box(X[2], Y, "Check version", "and smoke test")
+box(X[5], Y, "A person approves", "the version"); box(X[4], Y, "Publish and test,", "not live yet")
+box(X[3], Y, "Live ML model", "Lambda, fixed version"); box(X[2], Y, "Check the", "live version")
 arrow([(X[5], 201), (X[5], Y - 31)])
 for a, b in [(5, 4), (4, 3), (3, 2)]:
     arrow([(X[a] - h, Y), (X[b] + h, Y)])
-arrow([(X[2], Y - 31), (X[2], 290), (X[4], 290), (X[4], Y - 31)], dash=True)
-label(890, 283, "failed: previous version goes back")
+arrow([(X[2], Y - 31), (X[2], 290), (X[3], 290), (X[3], Y - 31)], dash=True)
+label(660, 283, "failed: previous version goes back")
 
 band(445, 335, "3. Triage an alert: API Gateway and Lambda", "#fffbeb", "#fcd34d")
 Y = 565

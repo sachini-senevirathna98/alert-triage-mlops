@@ -3,37 +3,54 @@
 python scripts/setup_aws.py GITHUB_OWNER/REPOSITORY
 """
 import json
+import os
+import ssl
 import subprocess
 import sys
 import urllib.request
 
 import boto3
+import botocore
 from botocore.exceptions import ClientError
 
 REGION = "us-east-1"
+# Use the certificates that come with the AWS library. Windows can hold expired ones.
+TLS = ssl.create_default_context(cafile=os.path.join(os.path.dirname(botocore.__file__), "cacert.pem"))
 if len(sys.argv) != 2 or sys.argv[1].count("/") != 1:
     sys.exit(__doc__)
 session = boto3.Session(region_name=REGION)
 cfn = session.client("cloudformation")
 
 
+def status(stack):
+    try:
+        return cfn.describe_stacks(StackName=stack)["Stacks"][0]["StackStatus"]
+    except ClientError:
+        return "NONE"
+
+
 def deploy(stack, template, *extra):
-    ok = subprocess.run(["aws", "cloudformation", "deploy", "--region", REGION, "--stack-name", stack,
-                         "--template-file", template, "--no-fail-on-empty-changeset", *extra]).returncode == 0
-    if not ok:
-        print(f"\n  STOPPED: {stack} failed. Reasons from AWS:")
-        try:
-            for e in cfn.describe_stack_events(StackName=stack)["StackEvents"][:40]:
-                if "FAILED" in e["ResourceStatus"] and "cancelled" not in e.get("ResourceStatusReason", ""):
-                    print("  -", e["LogicalResourceId"], ":", e.get("ResourceStatusReason", "")[:300])
-        except ClientError as err:
-            print("  -", err)
-        sys.exit(1)
+    if status(stack) in ("ROLLBACK_COMPLETE", "ROLLBACK_FAILED", "DELETE_FAILED"):
+        print("  Removing what is left of a failed attempt")
+        cfn.delete_stack(StackName=stack)
+        cfn.get_waiter("stack_delete_complete").wait(StackName=stack)
+    if subprocess.run(["aws", "cloudformation", "deploy", "--region", REGION, "--stack-name", stack,
+                       "--template-file", template, "--no-fail-on-empty-changeset", *extra]).returncode == 0:
+        return True
+    print(f"\n  {stack} FAILED. Reasons from AWS:")
+    try:
+        for e in cfn.describe_stack_events(StackName=stack)["StackEvents"]:
+            reason = e.get("ResourceStatusReason", "")
+            if "FAILED" in e["ResourceStatus"] and "cancelled" not in reason:
+                print("  -", e["LogicalResourceId"], ":", reason[:500])
+    except ClientError as err:
+        print("  -", err)
+    return False
 
 
 def github_subject(repo):
     """Repositories created after 15 July 2026 have ID numbers in their token subject."""
-    with urllib.request.urlopen(f"https://api.github.com/repos/{repo}", timeout=20) as r:
+    with urllib.request.urlopen(f"https://api.github.com/repos/{repo}", timeout=20, context=TLS) as r:
         info = json.load(r)
     owner, name = info["full_name"].split("/")
     if info["created_at"] > "2026-07-15":
@@ -59,12 +76,14 @@ if has_oidc:
         ours = True
     except ClientError:
         pass
-deploy("alert-triage-foundation", "infra/foundation.yaml", "--capabilities", "CAPABILITY_NAMED_IAM",
+results = [deploy("alert-triage-foundation", "infra/foundation.yaml", "--capabilities", "CAPABILITY_NAMED_IAM",
        "--parameter-overrides", f"GitHubSubPrefix={subject}",
-       f"CreateOidcProvider={'false' if has_oidc and not ours else 'true'}")
+       f"CreateOidcProvider={'false' if has_oidc and not ours else 'true'}")]
 
 print("3. Bedrock guardrail")
-deploy("alert-triage-guardrail", "infra/guardrail.yaml")
+results.append(deploy("alert-triage-guardrail", "infra/guardrail.yaml"))
+if not all(results):
+    sys.exit("\nSTOPPED. Send the reasons above.")
 
 print(f"""
 DONE. Now add ONE variable in GitHub:

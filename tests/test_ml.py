@@ -1,10 +1,11 @@
 """Tests for the model, the quality gate and the pipeline definition."""
+import hashlib
 import json
 import shutil
-import tarfile
 from unittest.mock import MagicMock
 
-import inference
+import joblib
+import model_server
 import pandas as pd
 import pipeline_handler
 import pytest
@@ -35,14 +36,24 @@ def test_bad_data_stops_the_pipeline():
         split(DATA.drop(columns="error_rate"))
 
 
-def test_inference_code_on_sample_requests():
+def test_model_server_answers_and_checks_the_file(tmp_path, monkeypatch):
     train, validation, _ = split(DATA)
-    bundle = train_model(train, validation)
+    path = tmp_path / "model.joblib"
+    joblib.dump(train_model(train, validation), path)
+    monkeypatch.setattr(model_server.boto3, "client", lambda name: MagicMock(
+        download_file=lambda bucket, key, target: shutil.copy(path, target)))
+    monkeypatch.setenv("MODEL_URI", "s3://bucket/runs/x/model.joblib")
+    monkeypatch.setenv("MODEL_VERSION", "3")
+    monkeypatch.setattr(model_server, "_loaded", {})
+    monkeypatch.setenv("MODEL_SHA256", "wrong")
+    with pytest.raises(RuntimeError, match="not the one that was approved"):
+        model_server.handler({}, None)
+
+    monkeypatch.setenv("MODEL_SHA256", hashlib.sha256(path.read_bytes()).hexdigest())
     for name, expected in [("actionable", True), ("noise", False)]:
         with open(f"{ROOT}/data/sample_requests/{name}.json") as fh:
-            row = inference.input_fn(json.dumps(json.load(fh)["metrics"]))
-        body, _ = inference.output_fn(inference.predict_fn(row, bundle))
-        assert json.loads(body)["actionable"] is expected
+            answer = model_server.handler(json.load(fh)["metrics"], None)
+        assert json.loads(json.dumps(answer))["actionable"] is expected and answer["model_version"] == 3
 
 
 class FakeS3:
@@ -65,9 +76,10 @@ class FakeS3:
 
 def run_pipeline(folder, monkeypatch, label_noise):
     """Follow the real state machine definition with the real step code."""
-    s3, registry = FakeS3(folder), MagicMock()
-    registry.create_model_package.return_value = {"ModelPackageArn": "arn:test/1"}
-    monkeypatch.setattr(pipeline_handler.boto3, "client", {"s3": s3, "sagemaker": registry}.__getitem__)
+    s3, table = FakeS3(folder), MagicMock()
+    table.scan.return_value = {"Items": [{"version": 1}, {"version": 2}]}
+    monkeypatch.setattr(pipeline_handler.boto3, "client", {"s3": s3}.__getitem__)
+    monkeypatch.setattr(pipeline_handler.boto3, "resource", lambda name: MagicMock(Table=lambda t: table))
     monkeypatch.setattr(pipeline_handler, "WORK", str(folder / "work"))
     monkeypatch.setattr(pipeline_handler, "HERE", f"{ROOT}/config")
     s3.upload_file(f"{ROOT}/data/alerts.csv", "b", "data/alerts.csv")
@@ -79,27 +91,27 @@ def run_pipeline(folder, monkeypatch, label_noise):
         path.append(name)
         if step["Type"] == "Task":
             event = {"step": step["Parameters"]["step"], "run": "test-run", "label_noise": label_noise,
-                     "metrics": state.get("evaluation", {}).get("metrics")}
+                     "evaluation": state.get("evaluation")}
             state[step["ResultPath"][2:]] = json.loads(json.dumps(pipeline_handler.handler(event, None)))
             name = step.get("Next")
         elif step["Type"] == "Choice":
             name = step["Choices"][0]["Next"] if state["evaluation"]["gate_passed"] else step["Default"]
         else:
             name = None
-    return path, state, registry
+    return path, state, table
 
 
 def test_pipeline_registers_a_good_model_as_pending(tmp_path, monkeypatch):
-    path, state, registry = run_pipeline(tmp_path, monkeypatch, 0)
+    path, state, table = run_pipeline(tmp_path, monkeypatch, 0)
     assert path == ["TrainModel", "EvaluateModel", "QualityGate", "RegisterModel"]
-    request = registry.create_model_package.call_args.kwargs
-    assert request["ModelApprovalStatus"] == "PendingManualApproval"
-    with tarfile.open(tmp_path / "runs/test-run/model.tar.gz") as tar:
-        assert sorted(tar.getnames()) == ["code/inference.py", "model.joblib"]
+    item = table.put_item.call_args.kwargs["Item"]
+    assert item["version"] == 3 and item["status"] == "PendingManualApproval"
+    model = tmp_path / "runs/test-run/model.joblib"
+    assert item["model_sha256"] == hashlib.sha256(model.read_bytes()).hexdigest()
 
 
 def test_pipeline_rejects_a_bad_model(tmp_path, monkeypatch):
-    path, state, registry = run_pipeline(tmp_path, monkeypatch, 1)
+    path, state, table = run_pipeline(tmp_path, monkeypatch, 1)
     assert path[-1] == "RejectModel"
     assert "precision" in state["evaluation"]["reason"]
-    registry.create_model_package.assert_not_called()
+    table.put_item.assert_not_called()

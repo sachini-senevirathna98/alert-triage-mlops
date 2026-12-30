@@ -22,12 +22,12 @@ def sample(name):
 @pytest.fixture
 def aws(monkeypatch):
     """Fake AWS services. The real ones are tested in the cloud."""
-    sm, fm = MagicMock(), MagicMock()
+    ml_client, fm = MagicMock(), MagicMock()
 
     def ml(actionable=True):
-        body = json.dumps({"actionable": actionable, "probability": 0.9 if actionable else 0.1})
-        sm.invoke_endpoint.side_effect = lambda **k: {
-            "Body": io.BytesIO(body.encode()), "InvokedProductionVariant": "v2"}
+        body = json.dumps({"actionable": actionable, "probability": 0.9 if actionable else 0.1,
+                           "model_version": 2})
+        ml_client.invoke.side_effect = lambda **k: {"Payload": io.BytesIO(body.encode())}
 
     def answer(out, stop="end_turn"):
         text = out if isinstance(out, str) else json.dumps(out)
@@ -35,8 +35,8 @@ def aws(monkeypatch):
 
     ml()
     answer(GOOD)
-    monkeypatch.setattr(handler, "client", lambda n: sm if n == "sagemaker-runtime" else fm)
-    return MagicMock(sm=sm, fm=fm, ml=ml, answer=answer)
+    monkeypatch.setattr(handler, "client", lambda n: ml_client if n == "lambda" else fm)
+    return MagicMock(ml_client=ml_client, fm=fm, ml=ml, answer=answer)
 
 
 def call(name="actionable"):
@@ -47,7 +47,7 @@ def call(name="actionable"):
 def test_normal_flow(aws):
     status, out = call()
     assert status == 200 and out["summary_source"] == "foundation_model"
-    assert out["model_version"] == "v2" and out["route"] == "page_on_call"
+    assert out["model_version"] == 2 and out["route"] == "page_on_call"
 
 
 def test_noise_does_not_call_the_foundation_model(aws):
@@ -110,15 +110,18 @@ def test_bedrock_failure_keeps_the_alert(aws, error):
     assert out["fallback_reason"].startswith("unavailable:")
 
 
-def test_ml_failure_pages_the_engineer(aws):
-    aws.sm.invoke_endpoint.side_effect = ReadTimeoutError(endpoint_url="sagemaker")
+@pytest.mark.parametrize("failure", [
+    ReadTimeoutError(endpoint_url="lambda"),
+    lambda **k: {"FunctionError": "Unhandled", "Payload": io.BytesIO(b'{"errorMessage": "x"}')}])
+def test_ml_failure_pages_the_engineer(aws, failure):
+    aws.ml_client.invoke.side_effect = failure
     out = call("noise")[1]
     assert out["ml_status"] == "unavailable" and out["route"] == "page_on_call"
 
 
 def test_invalid_input_is_refused(aws):
     assert call("invalid")[0] == 400
-    aws.sm.invoke_endpoint.assert_not_called()
+    aws.ml_client.invoke.assert_not_called()
 
 
 def test_our_logs_have_no_personal_data(aws, caplog):

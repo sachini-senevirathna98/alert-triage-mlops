@@ -21,8 +21,8 @@
 <path d="M990 126L1058 170L990 214L922 170Z" fill="white" stroke="#475569" stroke-width="1.6"/>
 <text x="990" y="167" text-anchor="middle" font-size="15">Quality</text><text x="990" y="186" text-anchor="middle" font-size="15">gate</text>
 <rect x="1124.0" y="139.0" width="172" height="62" rx="10" fill="white" stroke="#475569" stroke-width="1.6"/>
-<text x="1210" y="165.0" text-anchor="middle" font-size="15" fill="#0f172a">SageMaker Registry</text>
-<text x="1210" y="185.0" text-anchor="middle" font-size="15" fill="#0f172a">pending approval</text>
+<text x="1210" y="165.0" text-anchor="middle" font-size="15" fill="#0f172a">Model registry</text>
+<text x="1210" y="185.0" text-anchor="middle" font-size="15" fill="#0f172a">DynamoDB, pending</text>
 <path d="M1058 170 L1124.0 170" fill="none" stroke="#475569" stroke-width="1.8" marker-end="url(#g)"/>
 <text x="1082" y="162" text-anchor="middle" font-size="14" fill="#475569">pass</text>
 <rect x="1124.0" y="49.0" width="172" height="62" rx="10" fill="white" stroke="#b91c1c" stroke-width="1.6"/>
@@ -35,20 +35,20 @@
 <text x="1210" y="330.0" text-anchor="middle" font-size="15" fill="#0f172a">A person approves</text>
 <text x="1210" y="350.0" text-anchor="middle" font-size="15" fill="#0f172a">the version</text>
 <rect x="904.0" y="304.0" width="172" height="62" rx="10" fill="white" stroke="#475569" stroke-width="1.6"/>
-<text x="990" y="330.0" text-anchor="middle" font-size="15" fill="#0f172a">Deploy approved</text>
-<text x="990" y="350.0" text-anchor="middle" font-size="15" fill="#0f172a">version only</text>
+<text x="990" y="330.0" text-anchor="middle" font-size="15" fill="#0f172a">Publish and test,</text>
+<text x="990" y="350.0" text-anchor="middle" font-size="15" fill="#0f172a">not live yet</text>
 <rect x="684.0" y="304.0" width="172" height="62" rx="10" fill="white" stroke="#475569" stroke-width="1.6"/>
-<text x="770" y="330.0" text-anchor="middle" font-size="15" fill="#0f172a">SageMaker</text>
-<text x="770" y="350.0" text-anchor="middle" font-size="15" fill="#0f172a">serverless endpoint</text>
+<text x="770" y="330.0" text-anchor="middle" font-size="15" fill="#0f172a">Live ML model</text>
+<text x="770" y="350.0" text-anchor="middle" font-size="15" fill="#0f172a">Lambda, fixed version</text>
 <rect x="464.0" y="304.0" width="172" height="62" rx="10" fill="white" stroke="#475569" stroke-width="1.6"/>
-<text x="550" y="330.0" text-anchor="middle" font-size="15" fill="#0f172a">Check version</text>
-<text x="550" y="350.0" text-anchor="middle" font-size="15" fill="#0f172a">and smoke test</text>
+<text x="550" y="330.0" text-anchor="middle" font-size="15" fill="#0f172a">Check the</text>
+<text x="550" y="350.0" text-anchor="middle" font-size="15" fill="#0f172a">live version</text>
 <path d="M1210 201 L1210 304" fill="none" stroke="#475569" stroke-width="1.8" marker-end="url(#g)"/>
 <path d="M1124.0 335 L1076.0 335" fill="none" stroke="#475569" stroke-width="1.8" marker-end="url(#g)"/>
 <path d="M904.0 335 L856.0 335" fill="none" stroke="#475569" stroke-width="1.8" marker-end="url(#g)"/>
 <path d="M684.0 335 L636.0 335" fill="none" stroke="#475569" stroke-width="1.8" marker-end="url(#g)"/>
-<path d="M550 304 L550 290 L990 290 L990 304" fill="none" stroke="#475569" stroke-width="1.8" marker-end="url(#g)" stroke-dasharray="6 5"/>
-<text x="890" y="283" text-anchor="middle" font-size="14" fill="#475569">failed: previous version goes back</text>
+<path d="M550 304 L550 290 L770 290 L770 304" fill="none" stroke="#475569" stroke-width="1.8" marker-end="url(#g)" stroke-dasharray="6 5"/>
+<text x="660" y="283" text-anchor="middle" font-size="14" fill="#475569">failed: previous version goes back</text>
 <rect x="10" y="445" width="1520" height="335" rx="14" fill="#fffbeb" stroke="#fcd34d"/><text x="26" y="473" font-size="18" font-weight="bold" fill="#1e293b">3. Triage an alert: API Gateway and Lambda</text>
 <rect x="24.0" y="534.0" width="172" height="62" rx="10" fill="white" stroke="#475569" stroke-width="1.6"/>
 <text x="110" y="560.0" text-anchor="middle" font-size="15" fill="#0f172a">Monitoring tool</text>

@@ -3,7 +3,6 @@ Transform: AWS::Serverless-2016-10-31
 Description: Alert triage API. Only callers with signed AWS requests can use it.
 Parameters:
   FoundationStack: {Type: String, Default: alert-triage-foundation}
-  EndpointName: {Type: String, Default: alert-triage}
   FmModelId: {Type: String, Default: us.amazon.nova-2-lite-v1:0}
   GuardrailId: {Type: String}
   GuardrailVersion: {Type: String}
@@ -27,7 +26,7 @@ Resources:
       Role: {"Fn::ImportValue": !Sub "${FoundationStack}-LambdaRoleArn"}
       Environment:
         Variables:
-          ENDPOINT_NAME: !Ref EndpointName
+          ML_FUNCTION: alert-triage-model  # the "live" version of it is called
           FM_MODEL_ID: !Ref FmModelId
           GUARDRAIL_ID: !Ref GuardrailId
           GUARDRAIL_VERSION: !Ref GuardrailVersion

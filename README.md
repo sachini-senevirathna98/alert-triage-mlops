@@ -10,7 +10,8 @@ needs an engineer. A managed foundation model then explains the real ones in pla
 | Part | Service |
 |---|---|
 | ML pipeline | AWS Step Functions, with the step code in AWS Lambda |
-| Model versions, approval and endpoint | Amazon SageMaker AI (Model Registry, serverless endpoint) |
+| Model registry | Amazon DynamoDB (versions, metrics, file hash, approval record), model files in Amazon S3 |
+| Model serving | AWS Lambda, one fixed function version per model version, with a `live` alias |
 | Foundation model and guardrail | Amazon Bedrock (Nova 2 Lite, Guardrails) |
 | API | API Gateway with IAM sign-in, AWS Lambda |
 | CI/CD | GitHub Actions with short-lived AWS credentials (OIDC, no stored keys) |
@@ -43,11 +44,11 @@ aws login                                       # region us-east-1
 python scripts/setup_aws.py OWNER/REPOSITORY    # the repository must be public while this runs
 ```
 
-The script creates a bucket, the model registry, an image repository, the roles and the Bedrock guardrail.
+The script creates a bucket, the registry table, an image repository, the roles and the Bedrock guardrail.
 Then add one repository variable in GitHub, `AWS_ACCOUNT_ID`, as the script explains. No keys are stored.
 
-The pipeline uses Step Functions and Lambda because new AWS accounts can have a limit of 0 for SageMaker
-training jobs, and this model trains in seconds.
+The project does not use SageMaker, because new AWS accounts can have limits of 0 for its training jobs and
+model registry. The model is small, so Lambda is enough for training and serving.
 
 ## 3. Train, approve, deploy
 
@@ -78,7 +79,7 @@ python scripts/call_api.py actionable              # still pages, with the templ
 python scripts/fm_outage.py off
 ```
 
-The first call after a quiet period can be slow while the serverless endpoint starts. If `ml_status`
+The first call after a quiet period can be slow while Lambda loads the model. If `ml_status`
 is `unavailable`, call again.
 
 ## 5. Roll back
@@ -91,7 +92,7 @@ python scripts/deploy_model.py --verify-only
 
 ## 6. Clean up
 
-The endpoint costs nothing while idle, but delete everything after you save the evidence:
+Lambda costs nothing while idle, but delete everything after you save the evidence:
 
 ```bash
 python scripts/cleanup.py
@@ -105,7 +106,7 @@ This does not remove the GitHub identity provider if it existed before.
 |---|---|
 | `config/gate.json` | The release limits. The local test and the cloud pipeline both use this file |
 | `data/` | Data generator, synthetic data and sample requests |
-| `ml/` | Pipeline steps: training, evaluation, registration and inference code |
+| `ml/` | Pipeline steps: training, evaluation, registration, and the model server |
 | `app/` | API code: redaction, foundation model call, validation, fallback |
 | `infra/` | Pipeline definition, bucket, registry, roles and guardrail |
 | `scripts/` | Setup, deploy, verify, demo and cleanup scripts |
@@ -117,6 +118,6 @@ This does not remove the GitHub identity provider if it existed before.
 TO COMPLETE BEFORE SUBMISSION. Keep only what is true.
 
 - **Workshop code:** TO ADD (list the files based on it, or write "none")
-- **Public documentation used:** AWS and GitHub documentation for Step Functions, SageMaker, Bedrock and OIDC
+- **Public documentation used:** AWS and GitHub documentation for Step Functions, Lambda, DynamoDB, Bedrock and OIDC
 - **AI assistance:** Claude (Anthropic) was used to draft code, tests and documents. TO ADD: what I reviewed, changed and tested
 - **My contributions:** TO ADD (for example use case, gate limits, cloud deployment, testing, evidence)

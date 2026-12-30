@@ -1,13 +1,14 @@
 """The steps of the ML pipeline. AWS Step Functions calls this Lambda function once per step.
 
-train    -> check and split the data, train, save model.tar.gz to S3
+train    -> check and split the data, train, save the model to S3
 evaluate -> score the model on unseen data and check it against gate.json
-register -> add the model to the SageMaker Model Registry, waiting for approval
+register -> add a new version to the model registry (DynamoDB), waiting for approval
 """
+import hashlib
 import json
 import os
 import shutil
-import tarfile
+from datetime import datetime, timezone
 
 import boto3
 import joblib
@@ -15,62 +16,60 @@ import pandas as pd
 
 from evaluate import check_gate, evaluate
 from prepare import split
-from train import save_model, train_model
+from train import train_model
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 WORK = "/tmp/work"
-MODEL_GROUP = "alert-triage"
-# Amazon's scikit-learn container. The endpoint uses it to run inference.py.
-SERVING_IMAGE = "683313688378.dkr.ecr.us-east-1.amazonaws.com/sagemaker-scikit-learn:1.4-2-cpu-py3"
+REGISTRY_TABLE = "alert-triage-registry"
 
 
 def step_train(event, s3, bucket, folder):
     s3.download_file(bucket, "data/alerts.csv", f"{WORK}/alerts.csv")
     train, validation, _ = split(pd.read_csv(f"{WORK}/alerts.csv"))  # test part is not used here
     bundle = train_model(train, validation, float(event.get("label_noise", 0)))
-    save_model(bundle, f"{WORK}/model.tar.gz")
-    s3.upload_file(f"{WORK}/model.tar.gz", bucket, f"{folder}/model.tar.gz")
-    return {"model": f"s3://{bucket}/{folder}/model.tar.gz", "training_rows": len(train)}
+    joblib.dump(bundle, f"{WORK}/model.joblib")
+    s3.upload_file(f"{WORK}/model.joblib", bucket, f"{folder}/model.joblib")
+    return {"model": f"s3://{bucket}/{folder}/model.joblib", "training_rows": len(train)}
 
 
 def step_evaluate(event, s3, bucket, folder):
     s3.download_file(bucket, "data/alerts.csv", f"{WORK}/alerts.csv")
-    s3.download_file(bucket, f"{folder}/model.tar.gz", f"{WORK}/model.tar.gz")
-    with tarfile.open(f"{WORK}/model.tar.gz") as tar:
-        tar.extractall(f"{WORK}/model", filter="data")
+    s3.download_file(bucket, f"{folder}/model.joblib", f"{WORK}/model.joblib")
     _, _, test = split(pd.read_csv(f"{WORK}/alerts.csv"))
-    metrics = evaluate(joblib.load(f"{WORK}/model/model.joblib"), test)
+    metrics = evaluate(joblib.load(f"{WORK}/model.joblib"), test)
+    with open(f"{WORK}/model.joblib", "rb") as fh:
+        digest = hashlib.sha256(fh.read()).hexdigest()
     with open(f"{HERE}/gate.json") as fh:
         gate = json.load(fh)
     failures = check_gate(metrics, gate)
     report = {"metrics": metrics, "gate": gate, "gate_passed": not failures,
-              "reason": "; ".join(failures) or "All limits met"}
+              "reason": "; ".join(failures) or "All limits met", "model_sha256": digest}
     # The report is kept for passed and for rejected models.
     s3.put_object(Bucket=bucket, Key=f"{folder}/evaluation.json", Body=json.dumps(report, indent=2).encode())
     return report
 
 
 def step_register(event, s3, bucket, folder):
-    metrics = event["metrics"]
-    package = boto3.client("sagemaker").create_model_package(
-        ModelPackageGroupName=MODEL_GROUP,
-        ModelPackageDescription=f"Pipeline run {event['run']}",
-        ModelApprovalStatus="PendingManualApproval",  # a person must approve it
-        InferenceSpecification={
-            "Containers": [{
-                "Image": SERVING_IMAGE, "ModelDataUrl": f"s3://{bucket}/{folder}/model.tar.gz",
-                "Environment": {"SAGEMAKER_PROGRAM": "inference.py",
-                                "SAGEMAKER_SUBMIT_DIRECTORY": "/opt/ml/model/code"}}],
-            "SupportedContentTypes": ["application/json"],
-            "SupportedResponseMIMETypes": ["application/json"],
-            "SupportedRealtimeInferenceInstanceTypes": ["ml.t2.medium", "ml.m5.large"],
-            "SupportedTransformInstanceTypes": ["ml.m5.large"]},
-        ModelMetrics={"ModelQuality": {"Statistics": {
-            "ContentType": "application/json", "S3Uri": f"s3://{bucket}/{folder}/evaluation.json"}}},
-        CustomerMetadataProperties={
-            "git_commit": os.environ.get("GIT_COMMIT", "local"),
-            **{k: f"{metrics[k]:.3f}" for k in ("recall", "precision", "pr_auc", "worst_tier_recall")}})
-    return {"model_package": package["ModelPackageArn"], "status": "PendingManualApproval"}
+    evaluation = event["evaluation"]
+    if not evaluation["gate_passed"]:  # second check, in case the pipeline is changed by mistake
+        raise ValueError("A model that failed the gate cannot be registered")
+    table = boto3.resource("dynamodb").Table(REGISTRY_TABLE)
+    version = max([int(i["version"]) for i in table.scan(ConsistentRead=True)["Items"]], default=0) + 1
+    item = {
+        "version": version,
+        "status": "PendingManualApproval",  # a person must approve it
+        "model_uri": f"s3://{bucket}/{folder}/model.joblib",
+        "model_sha256": evaluation["model_sha256"],
+        "image_uri": os.environ["IMAGE_URI"],
+        "git_commit": os.environ["GIT_COMMIT"],
+        "pipeline_run": event["run"],
+        "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "metrics": {k: f"{evaluation['metrics'][k]:.3f}"
+                    for k in ("recall", "precision", "pr_auc", "worst_tier_recall")},
+    }
+    # A version number can be used only once, so an old version can never be overwritten here.
+    table.put_item(Item=item, ConditionExpression="attribute_not_exists(version)")
+    return {"model_version": version, "status": item["status"]}
 
 
 STEPS = {"train": step_train, "evaluate": step_evaluate, "register": step_register}

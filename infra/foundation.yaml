@@ -1,5 +1,5 @@
 AWSTemplateFormatVersion: "2010-09-09"
-Description: Bucket, model registry and roles. Deployed once by a person, not by CI.
+Description: Bucket, model registry, image repository and roles. Deployed once by a person, not by CI.
 Parameters:
   GitHubSubPrefix:
     Type: String
@@ -18,34 +18,27 @@ Resources:
   Bucket:
     Type: AWS::S3::Bucket
     Properties:
-      BucketName: !Sub "sagemaker-alert-triage-${AWS::AccountId}-${AWS::Region}"
+      BucketName: !Sub "alert-triage-${AWS::AccountId}-${AWS::Region}"
       BucketEncryption:
         ServerSideEncryptionConfiguration:
           - ServerSideEncryptionByDefault: {SSEAlgorithm: AES256}
+      VersioningConfiguration: {Status: Enabled}
       PublicAccessBlockConfiguration:
         BlockPublicAcls: true
         BlockPublicPolicy: true
         IgnorePublicAcls: true
         RestrictPublicBuckets: true
 
-  ModelGroup:
-    Type: AWS::SageMaker::ModelPackageGroup
+  # The model registry: one row per model version, with its metrics, file hash and approval record.
+  Registry:
+    Type: AWS::DynamoDB::Table
     Properties:
-      ModelPackageGroupName: alert-triage
-      ModelPackageGroupDescription: Versions of the alert triage classifier
+      TableName: alert-triage-registry
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions: [{AttributeName: version, AttributeType: N}]
+      KeySchema: [{AttributeName: version, KeyType: HASH}]
 
-  # Used by the endpoint.
-  SageMakerRole:
-    Type: AWS::IAM::Role
-    Properties:
-      RoleName: AmazonSageMaker-AlertTriage-Execution
-      AssumeRolePolicyDocument:
-        Version: "2012-10-17"
-        Statement:
-          - {Effect: Allow, Principal: {Service: sagemaker.amazonaws.com}, Action: "sts:AssumeRole"}
-      ManagedPolicyArns: [!Sub "arn:${AWS::Partition}:iam::aws:policy/AmazonSageMakerFullAccess"]
-
-  # The image with the pipeline code. Lambda must be allowed to read it.
+  # The image with the pipeline and model serving code. Lambda must be allowed to read it.
   ImageRepository:
     Type: AWS::ECR::Repository
     Properties:
@@ -73,9 +66,25 @@ Resources:
             Statement:
               - {Effect: Allow, Action: ["s3:GetObject", "s3:PutObject"], Resource: !Sub "${Bucket.Arn}/*"}
               - {Effect: Allow, Action: "s3:ListBucket", Resource: !GetAtt Bucket.Arn}
-              - Effect: Allow
-                Action: ["sagemaker:CreateModelPackage", "sagemaker:DescribeModelPackageGroup", "sagemaker:AddTags"]
-                Resource: !Sub "arn:${AWS::Partition}:sagemaker:${AWS::Region}:${AWS::AccountId}:model-package*/alert-triage*"
+              # Adds versions. The code always writes them as pending and refuses to replace an old one.
+              - {Effect: Allow, Action: ["dynamodb:Scan", "dynamodb:PutItem"], Resource: !GetAtt Registry.Arn}
+
+  # Used by the deployed model. It can only read model files.
+  ModelRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: alert-triage-model
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - {Effect: Allow, Principal: {Service: lambda.amazonaws.com}, Action: "sts:AssumeRole"}
+      ManagedPolicyArns: [!Sub "arn:${AWS::Partition}:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"]
+      Policies:
+        - PolicyName: read-models
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - {Effect: Allow, Action: "s3:GetObject", Resource: !Sub "${Bucket.Arn}/runs/*"}
 
   # Used by Step Functions to call the pipeline function.
   StateMachineRole:
@@ -93,7 +102,7 @@ Resources:
             Statement:
               - {Effect: Allow, Action: "lambda:InvokeFunction", Resource: !Sub "arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:alert-triage-ml"}
 
-  # Used by the API. It can use one endpoint, one model, and the guardrail.
+  # Used by the API. It can call the live ML model, one Bedrock model and the guardrail.
   LambdaRole:
     Type: AWS::IAM::Role
     Properties:
@@ -108,8 +117,8 @@ Resources:
             Version: "2012-10-17"
             Statement:
               - Effect: Allow
-                Action: "sagemaker:InvokeEndpoint"
-                Resource: !Sub "arn:${AWS::Partition}:sagemaker:${AWS::Region}:${AWS::AccountId}:endpoint/alert-triage"
+                Action: "lambda:InvokeFunction"
+                Resource: !Sub "arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:alert-triage-model:live"
               - Effect: Allow
                 Action: "bedrock:InvokeModel"
                 Resource:
@@ -185,18 +194,11 @@ Resources:
           PolicyDocument:
             Version: "2012-10-17"
             Statement:
-              - {Effect: Deny, Action: ["sagemaker:UpdateModelPackage", "sagemaker:CreateModelPackage"], Resource: "*"}
-              - Effect: Allow
-                Action: ["sagemaker:ListModelPackages", "sagemaker:DescribeModelPackage",
-                         "sagemaker:CreateModel", "sagemaker:DescribeModel",
-                         "sagemaker:CreateEndpointConfig", "sagemaker:DescribeEndpointConfig",
-                         "sagemaker:CreateEndpoint", "sagemaker:UpdateEndpoint",
-                         "sagemaker:DescribeEndpoint", "sagemaker:InvokeEndpoint"]
-                Resource: !Sub "arn:${AWS::Partition}:sagemaker:${AWS::Region}:${AWS::AccountId}:*/alert-triage*"
-              - {Effect: Allow, Action: "sagemaker:ListModelPackages", Resource: "*"}
-              - Effect: Allow
-                Action: "iam:PassRole"
-                Resource: [!GetAtt SageMakerRole.Arn, !GetAtt LambdaRole.Arn]
+              # Reads the registry but can never change it, so it cannot approve a model.
+              - {Effect: Allow, Action: ["dynamodb:Scan", "dynamodb:GetItem"], Resource: !GetAtt Registry.Arn}
+              - {Effect: Deny, Action: ["dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:DeleteItem", "dynamodb:BatchWriteItem"], Resource: "*"}
+              - {Effect: Allow, Action: ["ecr:BatchGetImage", "ecr:GetDownloadUrlForLayer", "ecr:GetRepositoryPolicy", "ecr:DescribeImages"], Resource: !GetAtt ImageRepository.Arn}
+              - {Effect: Allow, Action: "iam:PassRole", Resource: [!GetAtt ModelRole.Arn, !GetAtt LambdaRole.Arn]}
               - {Effect: Allow, Action: ["s3:GetObject", "s3:PutObject"], Resource: !Sub "${Bucket.Arn}/*"}
               - {Effect: Allow, Action: ["s3:ListBucket", "s3:GetBucketLocation"], Resource: !GetAtt Bucket.Arn}
               - Effect: Allow
@@ -209,7 +211,11 @@ Resources:
               - Effect: Allow
                 Action: ["cloudformation:ValidateTemplate", "cloudformation:GetTemplateSummary", "cloudformation:ListExports"]
                 Resource: "*"
-              - {Effect: Allow, Action: "lambda:*", Resource: !Sub "arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:alert-triage-api*"}
+              - Effect: Allow
+                Action: "lambda:*"
+                Resource:
+                  - !Sub "arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:alert-triage-api*"
+                  - !Sub "arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:alert-triage-model*"
               - {Effect: Allow, Action: ["apigateway:GET", "apigateway:POST", "apigateway:PUT", "apigateway:PATCH", "apigateway:DELETE"], Resource: !Sub "arn:${AWS::Partition}:apigateway:${AWS::Region}::/*"}
 Outputs:
   LambdaRoleArn:
