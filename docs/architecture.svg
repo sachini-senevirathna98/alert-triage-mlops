@@ -66,8 +66,8 @@
 <text x="990" y="560.0" text-anchor="middle" font-size="15" fill="#0f172a">Remove</text>
 <text x="990" y="580.0" text-anchor="middle" font-size="15" fill="#0f172a">personal data</text>
 <rect x="1124.0" y="534.0" width="172" height="62" rx="10" fill="white" stroke="#475569" stroke-width="1.6"/>
-<text x="1210" y="560.0" text-anchor="middle" font-size="15" fill="#0f172a">Bedrock Nova 2 Lite</text>
-<text x="1210" y="580.0" text-anchor="middle" font-size="15" fill="#0f172a">with guardrail</text>
+<text x="1210" y="560.0" text-anchor="middle" font-size="15" fill="#0f172a">Gemini, with a</text>
+<text x="1210" y="580.0" text-anchor="middle" font-size="15" fill="#0f172a">Bedrock guardrail</text>
 <rect x="1344.0" y="534.0" width="172" height="62" rx="10" fill="white" stroke="#475569" stroke-width="1.6"/>
 <text x="1430" y="560.0" text-anchor="middle" font-size="15" fill="#0f172a">Validate</text>
 <text x="1430" y="580.0" text-anchor="middle" font-size="15" fill="#0f172a">the answer</text>

@@ -12,7 +12,8 @@ needs an engineer. A managed foundation model then explains the real ones in pla
 | ML pipeline | AWS Step Functions, with the step code in AWS Lambda |
 | Model registry | Amazon DynamoDB (versions, metrics, file hash, approval record), model files in Amazon S3 |
 | Model serving | AWS Lambda, one fixed function version per model version, with a `live` alias |
-| Foundation model and guardrail | Amazon Bedrock (Nova 2 Lite, Guardrails) |
+| Foundation model | Google Gemini API (`gemini-3.1-flash-lite`). Amazon Bedrock Nova 2 Lite is also supported in the code |
+| Extra safety filter | Amazon Bedrock Guardrails, applied before and after the Gemini call |
 | API | API Gateway with IAM sign-in, AWS Lambda |
 | CI/CD | GitHub Actions with short-lived AWS credentials (OIDC, no stored keys) |
 
@@ -46,6 +47,18 @@ python scripts/setup_aws.py OWNER/REPOSITORY    # the repository must be public 
 
 The script creates a bucket, the registry table, an image repository, the roles and the Bedrock guardrail.
 Then add one repository variable in GitHub, `AWS_ACCOUNT_ID`, as the script explains. No keys are stored.
+
+**Foundation model.** Create a free key at aistudio.google.com, then run the command below. It tests the key with
+the real prompt, stores it encrypted in AWS Parameter Store and writes `config/foundation_model.json`. The key is
+never written to a file or to GitHub.
+
+```bash
+python scripts/use_gemini.py
+```
+
+**Why Gemini.** The first design used Bedrock Nova 2 Lite. AWS then blocked Bedrock models on this new account
+("Operation not allowed" for every request), so the project switched to Gemini. The redaction, guardrail and
+answer checks did not change.
 
 The project does not use SageMaker, because new AWS accounts can have limits of 0 for its training jobs and
 model registry. The model is small, so Lambda is enough for training and serving.
@@ -115,9 +128,13 @@ This does not remove the GitHub identity provider if it existed before.
 
 ## Reused code and my own contributions
 
-TO COMPLETE BEFORE SUBMISSION. Keep only what is true.
-
-- **Workshop code:** TO ADD (list the files based on it, or write "none")
-- **Public documentation used:** AWS and GitHub documentation for Step Functions, Lambda, DynamoDB, Bedrock and OIDC
-- **AI assistance:** Claude (Anthropic) was used to draft code, tests and documents. TO ADD: what I reviewed, changed and tested
-- **My contributions:** TO ADD (for example use case, gate limits, cloud deployment, testing, evidence)
+- **Workshop code:** TO COMPLETE (name the files that use it, or write "None")
+- **Public documentation:** AWS, Google Gemini API and GitHub documentation. Open-source libraries are in `requirements.txt`
+- **AI assistance:** Claude (Anthropic) was used to draft the code, tests and documents, and to help fix errors
+- **My contributions:** TO CHECK (keep only what is true)
+  - Chose the use case from my work in application support, and AWS as the platform
+  - Set up the AWS account, permissions, GitHub repository and Gemini access
+  - Ran the pipeline in the cloud, for a good model and for a model that must fail
+  - Checked the metrics against the gate and approved the model versions
+  - Deployed the model and the API, and tested sign-in, redaction, guardrail and outage behaviour
+  - Found the account limits and errors during deployment, and tested each fix on AWS

@@ -1,28 +1,27 @@
 # Evidence
 
-Save screenshots or text output in this folder and replace each "TO ADD" with a link.
-Hide the AWS account number in screenshots.
+All screenshots are in this folder. The AWS account number is hidden.
 
 ## A. Model deployment and inference (50)
 
-| Criterion | Marks | What to capture | Link |
-|---|---|---|---|
-| Automated cloud ML pipeline | 10 | Step Functions graph of a successful run, and the workflow 2 run | TO ADD |
-| Evaluation gate and failure test | 10 | `local_gate_test.py` output. Extra: a cloud run with label noise 1 that ends at RejectModel in the Step Functions graph | TO ADD |
-| Registry, versioning and approval | 10 | `approve_model.py` output: versions 1 and 2 with metrics, Pending, then Approved with who, when and why | TO ADD |
-| Separate CI/CD deployment | 10 | Workflow 3 run and `deployment_record.json`. Extra: refusal of an unapproved version | TO ADD |
-| Authenticated inference and verification | 7 | `call_api.py` unsigned (403) and signed (200) showing `model_version`, plus `--verify-only` | TO ADD |
-| Rollback strategy | 3 | Section 5 of the decision note. A live rollback is not required | [Decision note](../Technical_Decision_Note.pdf) |
+| Criterion | Marks | Evidence |
+|---|---|---|
+| Automated cloud ML pipeline | 10 | [Successful run in Step Functions](01-pipeline-success.png), [pipeline definition](../../infra/pipeline.asl.json), [workflow](../../.github/workflows/train.yml) |
+| Evaluation gate and failure test | 10 | [Bad model rejected in the cloud](02-bad-model-rejected.png), [local tests passing](00-tests.png), [gate limits](../../config/gate.json) |
+| Registry, versioning and approval | 10 | [Two versions pending with metrics](03-pending.png), [approved with who, when and why](04-approved.png) |
+| Separate CI/CD deployment | 10 | [Approved version tested, then made live](05-deploy.png), [workflow](../../.github/workflows/deploy-model.yml) |
+| Authenticated inference and verification | 7 | [Unsigned call refused, signed call answered by version 2](06-api-signed-unsigned.png) |
+| Rollback strategy | 3 | [Decision note, section 5](../Technical_Decision_Note.pdf) |
 
 ## B. Foundation model integration (40)
 
-| Criterion | Marks | What to capture | Link |
-|---|---|---|---|
-| Foundation model integration | 10 | API reply with `"summary_source": "foundation_model"` | TO ADD |
-| Output validation | 8 | Results of `test_bad_answers_are_replaced` | TO ADD |
-| Sensitive data and PII | 8 | API reply showing `redactions`, results of the redaction tests, Lambda log without personal data | TO ADD |
-| Output safety and guardrails | 8 | `check_guardrail.py` output, and the `prompt_attack` reply | TO ADD |
-| Dependency failure | 6 | `fm_outage.py on`, then the API reply with `"summary_source": "template"` | TO ADD |
+| Criterion | Marks | Evidence |
+|---|---|---|
+| Foundation model integration | 10 | [Summary written by the foundation model](06-api-signed-unsigned.png), [only used for real alerts](07-noise.png) |
+| Output validation | 8 | [Validation code](../../app/validation.py), [tests with eight kinds of bad answer](../../tests/test_app.py), [test results](00-tests.png) |
+| Sensitive data and PII | 8 | [Redaction counts in the reply](06-api-signed-unsigned.png), [redaction code](../../app/redaction.py) |
+| Output safety and guardrails | 8 | [Guardrail test](09-guardrail.png), [attack inside a log line](08-prompt-attack.png) |
+| Dependency failure | 6 | [Outage: the engineer is still paged with a template](10-outage.png) |
 
 ## C. Documentation (10)
 
@@ -30,4 +29,4 @@ Hide the AWS account number in screenshots.
 |---|---|---|
 | Architecture diagram | 3 | [architecture.png](../architecture.png) |
 | Repository and instructions | 3 | [README](../../README.md) |
-| Demonstration | 4 | Video link: TO ADD |
+| Demonstration | 4 | Video: TO ADD |

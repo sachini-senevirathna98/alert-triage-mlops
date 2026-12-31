@@ -61,7 +61,7 @@ label(660, 283, "failed: previous version goes back")
 band(445, 335, "3. Triage an alert: API Gateway and Lambda", "#fffbeb", "#fcd34d")
 Y = 565
 for x, t in zip(X, [("Monitoring tool", "or engineer"), ("API Gateway", "unsigned = 403"), ("Check the input", "bad input = 400"),
-                    ("ML model:", "actionable?"), ("Remove", "personal data"), ("Bedrock Nova 2 Lite", "with guardrail"), ("Validate", "the answer")]):
+                    ("ML model:", "actionable?"), ("Remove", "personal data"), ("Gemini, with a", "Bedrock guardrail"), ("Validate", "the answer")]):
     box(x, Y, *t)
 for a, b in zip(X[:6], X[1:]):
     arrow([(a + h, Y), (b - h, Y)])
