@@ -216,7 +216,7 @@ Resources:
                 Resource:
                   - !Sub "arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:alert-triage-api*"
                   - !Sub "arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:alert-triage-model*"
-              - {Effect: Allow, Action: ["apigateway:GET", "apigateway:POST", "apigateway:PUT", "apigateway:PATCH", "apigateway:DELETE"], Resource: !Sub "arn:${AWS::Partition}:apigateway:${AWS::Region}::/*"}
+              - {Effect: Allow, Action: "apigateway:*", Resource: !Sub "arn:${AWS::Partition}:apigateway:${AWS::Region}::/*"}
 Outputs:
   LambdaRoleArn:
     Value: !GetAtt LambdaRole.Arn
