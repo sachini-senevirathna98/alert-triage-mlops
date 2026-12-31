@@ -13,13 +13,17 @@ jobs:
         with:
           role-to-assume: arn:aws:iam::${{ vars.AWS_ACCOUNT_ID }}:role/alert-triage-github-deploy
           aws-region: us-east-1
-      - name: Read the guardrail ID
+      - name: Read the foundation model settings
         run: |
-          for name in GuardrailId GuardrailVersion; do
-            value=$(aws cloudformation describe-stacks --stack-name alert-triage-guardrail \
-              --query "Stacks[0].Outputs[?OutputKey=='$name'].OutputValue" --output text)
-            echo "$name=$value" >> $GITHUB_ENV
-          done
+          echo "FmProvider=$(jq -r .provider config/foundation_model.json)" >> $GITHUB_ENV
+          echo "FmModelId=$(jq -r .model config/foundation_model.json)" >> $GITHUB_ENV
+          if [ "$(jq -r .use_bedrock_guardrail config/foundation_model.json)" = "true" ]; then
+            for name in GuardrailId GuardrailVersion; do
+              value=$(aws cloudformation describe-stacks --stack-name alert-triage-guardrail \
+                --query "Stacks[0].Outputs[?OutputKey=='$name'].OutputValue" --output text)
+              echo "$name=$value" >> $GITHUB_ENV
+            done
+          fi
       - name: Deploy the API
         run: |
           aws cloudformation package --template-file app/template.yaml \
@@ -27,4 +31,5 @@ jobs:
             --output-template-file packaged.yaml
           aws cloudformation deploy --template-file packaged.yaml --stack-name alert-triage-app \
             --capabilities CAPABILITY_AUTO_EXPAND --no-fail-on-empty-changeset \
-            --parameter-overrides GuardrailId=$GuardrailId GuardrailVersion=$GuardrailVersion
+            --parameter-overrides "FmProvider=$FmProvider" "FmModelId=$FmModelId" \
+              "GuardrailId=$GuardrailId" "GuardrailVersion=$GuardrailVersion"

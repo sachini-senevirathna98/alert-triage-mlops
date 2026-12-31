@@ -1,0 +1,5 @@
+{
+  "provider": "gemini",
+  "model": "gemini-3.1-flash-lite",
+  "use_bedrock_guardrail": true
+}

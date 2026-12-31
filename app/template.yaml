@@ -3,9 +3,10 @@ Transform: AWS::Serverless-2016-10-31
 Description: Alert triage API. Only callers with signed AWS requests can use it.
 Parameters:
   FoundationStack: {Type: String, Default: alert-triage-foundation}
-  FmModelId: {Type: String, Default: us.amazon.nova-2-lite-v1:0}
-  GuardrailId: {Type: String}
-  GuardrailVersion: {Type: String}
+  FmProvider: {Type: String, AllowedValues: [bedrock, gemini]}
+  FmModelId: {Type: String}
+  GuardrailId: {Type: String, Default: "", Description: Empty means no Bedrock guardrail}
+  GuardrailVersion: {Type: String, Default: ""}
 Resources:
   Api:
     Type: AWS::Serverless::HttpApi
@@ -27,7 +28,9 @@ Resources:
       Environment:
         Variables:
           ML_FUNCTION: alert-triage-model  # the "live" version of it is called
+          FM_PROVIDER: !Ref FmProvider
           FM_MODEL_ID: !Ref FmModelId
+          GEMINI_KEY_PARAMETER: /alert-triage/gemini-key  # the name only, never the key
           GUARDRAIL_ID: !Ref GuardrailId
           GUARDRAIL_VERSION: !Ref GuardrailVersion
       Events:

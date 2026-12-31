@@ -1,8 +1,10 @@
 """Tests for redaction, validation, guardrail handling and dependency failures."""
 import io
 import json
+import urllib.error
 from unittest.mock import MagicMock
 
+import foundation_model
 import handler
 import pytest
 from botocore.exceptions import ClientError, ReadTimeoutError
@@ -128,3 +130,77 @@ def test_our_logs_have_no_personal_data(aws, caplog):
     with caplog.at_level("INFO"):
         call()
     assert "Kamal" not in caplog.text and "ALERT-1001" in caplog.text
+
+
+# ---- The same safety rules with the Gemini API ----
+
+@pytest.fixture
+def gemini(aws, monkeypatch):
+    state = MagicMock(sent=[], answer={"candidates": [
+        {"finishReason": "STOP", "content": {"parts": [{"text": json.dumps(GOOD)}]}}]}, error=None)
+
+    def urlopen(request, timeout):
+        state.sent.append(request)
+        if state.error:
+            raise state.error
+        return io.BytesIO(json.dumps(state.answer).encode())
+
+    guard, ssm = MagicMock(), MagicMock()
+    guard.apply_guardrail.return_value = {"action": "NONE"}
+    ssm.get_parameter.return_value = {"Parameter": {"Value": "test-key"}}
+    state.guard = guard
+    clients = {"lambda": aws.ml_client, "guardrail": guard, "ssm": ssm}
+    monkeypatch.setattr(handler, "client", clients.__getitem__)
+    monkeypatch.setattr(foundation_model.urllib.request, "urlopen", urlopen)
+    monkeypatch.setenv("FM_PROVIDER", "gemini")
+    monkeypatch.setattr(foundation_model, "_cache", {})
+    return state
+
+
+def test_gemini_normal_flow_sends_no_personal_data(gemini):
+    assert call()[1]["summary_source"] == "foundation_model"
+    sent = gemini.sent[0].data.decode()
+    for secret in ["Kamal", "901234567", "100200300400", "0771234567", "kamal.test"]:
+        assert secret not in sent
+    assert "test-key" not in gemini.sent[0].full_url
+    assert gemini.guard.apply_guardrail.call_count == 2  # input and output
+
+
+def test_gemini_input_blocked_by_guardrail_is_never_sent(gemini):
+    gemini.guard.apply_guardrail.return_value = {"action": "GUARDRAIL_INTERVENED"}
+    assert call("prompt_attack")[1]["fallback_reason"] == "rejected:guardrail_intervened"
+    assert gemini.sent == []
+
+
+def test_gemini_works_without_bedrock(gemini, monkeypatch):
+    monkeypatch.setenv("GUARDRAIL_ID", "")
+    assert call()[1]["summary_source"] == "foundation_model"
+    gemini.guard.apply_guardrail.assert_not_called()
+
+
+@pytest.mark.parametrize("error", [
+    TimeoutError(), urllib.error.HTTPError("url", 429, "quota", {}, None), urllib.error.URLError("down")])
+def test_gemini_failure_keeps_the_alert(gemini, error):
+    gemini.error = error
+    out = call()[1]
+    assert out["route"] == "page_on_call" and out["fallback_reason"].startswith("unavailable:")
+
+
+@pytest.mark.parametrize("answer", [
+    {"promptFeedback": {"blockReason": "SAFETY"}}, {"candidates": [{"finishReason": "SAFETY"}]}])
+def test_gemini_safety_block_uses_template(gemini, answer):
+    gemini.answer = answer
+    assert call()[1]["fallback_reason"].startswith("rejected:")
+
+
+def test_gemini_busy_reply_is_tried_once_more(gemini, monkeypatch):
+    first = [urllib.error.HTTPError("url", 503, "busy", {}, None)]
+    working = foundation_model.urllib.request.urlopen
+
+    def urlopen(request, timeout):
+        if first:
+            raise first.pop()
+        return working(request, timeout)
+
+    monkeypatch.setattr(foundation_model.urllib.request, "urlopen", urlopen)
+    assert call()[1]["summary_source"] == "foundation_model"

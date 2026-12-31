@@ -30,9 +30,12 @@ _clients = {}
 
 
 def client(name):
+    """AWS clients. "guardrail" is Bedrock with a shorter limit, for quick text checks."""
     if name not in _clients:
-        seconds, attempts = {"lambda": (12, 1), "bedrock-runtime": (6, 2)}[name]
-        _clients[name] = boto3.client(name, config=Config(
+        service, seconds, attempts = {
+            "lambda": ("lambda", 12, 1), "bedrock-runtime": ("bedrock-runtime", 6, 2),
+            "guardrail": ("bedrock-runtime", 3, 1), "ssm": ("ssm", 2, 1)}[name]
+        _clients[name] = boto3.client(service, config=Config(
             connect_timeout=1, read_timeout=seconds,
             retries={"total_max_attempts": attempts, "mode": "standard"}))
     return _clients[name]
@@ -122,7 +125,8 @@ def handler(event, context):
         except InvalidOutput as err:
             triage = template_summary(service, metrics)
             result.update(summary_source="template", fallback_reason=f"rejected:{err}")
-        except (BotoCoreError, ClientError, KeyError) as err:
+        # OSError covers network errors, timeouts and HTTP errors from the Gemini API.
+        except (BotoCoreError, ClientError, OSError, ValueError, KeyError) as err:
             triage = template_summary(service, metrics)
             result.update(summary_source="template",
                           fallback_reason=f"unavailable:{type(err).__name__}")

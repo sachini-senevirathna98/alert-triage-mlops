@@ -11,7 +11,8 @@ account = session.client("sts").get_caller_identity()["Account"]
 for what, call in [
         ("model function", lambda: session.client("lambda").delete_function(FunctionName="alert-triage-model")),
         ("files in the bucket", lambda: session.resource("s3").Bucket(
-            f"alert-triage-{account}-us-east-1").object_versions.all().delete())]:
+            f"alert-triage-{account}-us-east-1").object_versions.all().delete()),
+        ("stored Gemini key", lambda: session.client("ssm").delete_parameter(Name="/alert-triage/gemini-key"))]:
     try:
         call()
         print("  deleted", what)
