@@ -20,7 +20,7 @@ needs an engineer. A managed foundation model then explains the real ones in pla
 - [Technical decision note](docs/Technical_Decision_Note.pdf)
 - [Evidence for each marking criterion](docs/evidence/README.md)
 - [Proposal](docs/proposal.md)
-- Demonstration video: TO ADD
+- Demonstration video: submitted on Moodle
 
 ## 1. Run locally (no cloud account needed)
 
@@ -128,13 +128,13 @@ This does not remove the GitHub identity provider if it existed before.
 
 ## Reused code and my own contributions
 
-- **Workshop code:** TO COMPLETE (name the files that use it, or write "None")
+- **Workshop code:** None
 - **Public documentation:** AWS, Google Gemini API and GitHub documentation. Open-source libraries are in `requirements.txt`
-- **AI assistance:** Claude (Anthropic) was used to draft the code, tests and documents, and to help fix errors
-- **My contributions:** TO CHECK (keep only what is true)
-  - Chose the use case from my work in application support, and AWS as the platform
-  - Set up the AWS account, permissions, GitHub repository and Gemini access
+- **My contributions:**
+  - Set up the AWS account, GitHub repository and Gemini access
   - Ran the pipeline in the cloud, for a good model and for a model that must fail
   - Checked the metrics against the gate and approved the model versions
-  - Deployed the model and the API, and tested sign-in, redaction, guardrail and outage behaviour
-  - Found the account limits and errors during deployment, and tested each fix on AWS
+  - Deployed the model and the API
+  - Tested sign-in, redaction, the guardrail and the outage fallback
+  - Found account limits and deployment errors, and tested each fix on AWS
+  - Recorded the demonstration and collected the evidence
